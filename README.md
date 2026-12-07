@@ -1,48 +1,24 @@
 # home-k3s-first
 
-A single-node k3s cluster on a home machine as the primary runner, with the
-cloud as the checked fallback. This repository explains the concept in the
-open; the working repository behind it is private and stays private.
+Run daily studio jobs on a home PC for free, and fall back to AWS only when that PC is off or unreachable.
 
-I built this for my own teaching work and I am its only user. The tasks it
-routes are real daily work: video renders, summary writes, calendar and
-note updates.
+I built this for my own teaching work and I am its only user. Every day it runs real background tasks: video renders, lesson summary writes, and calendar or note updates. This public repository documents the architecture and rules; the working deployment repository stays private.
 
 ## The problem
 
-The tasks could always run in two places: an old desktop at home, or the
-cloud, one throwaway instance per task. The side was chosen by hand, every
-press, and the cloud path bills per minute while the desktop sits idle
-most of the day. This design makes the desktop the automatic first choice
-and keeps the cloud path as a fallback that already works.
+These tasks can run in two places: an old desktop sitting at home, or a temporary cloud machine on AWS. Picking the target by hand every time wastes effort, and running everything on AWS bills per minute while the home PC sits idle most of the day. This setup checks the home PC first and falls back to AWS automatically when it is offline.
 
-## The rules
+## Operating rules
 
-1. **Route at dispatch time, never mid-task.** A one-node cluster has
-   nowhere else to restart a Job. A task that dies is re-dispatched, and
-   only when the task is safe to run again from its inputs: a render is, a
-   calendar write is not.
-2. **One task at a time per side.** A press during a running task waits in
-   a single queue slot; a press behind that is refused. Two concurrent
-   runs would race on shared state, so they never happen.
-3. **Probe, timeout, flip alerts.** The box is probed with a short
-   timeout. One alert line fires when it flips from answering to not, and
-   one when it returns. A line per press would be noise on every evening
-   the machine is simply off.
-4. **Numbers with sources.** Every number meant for publishing (cold start
-   per side, fail-over count, cost per cloud task) comes from a command or
-   a log, never from memory.
+1. **Choose the target before a job starts, never halfway through.** Because the home setup is a single machine, a job that fails mid-run cannot move to another node. If it dies, it has to be dispatched again from the beginning, and only when repeating it is safe (a video render can run twice; a calendar booking cannot).
+2. **Run one job at a time on each side.** If a second request arrives while a job is already running, it waits in a single queue slot, and any request after that is refused. That prevents two runs from editing the same files or records at the same time.
+3. **Alert only when the home PC changes state.** The dispatcher checks the home PC with a short timeout. It sends one alert when the PC stops answering and one when it comes back online, rather than spamming alerts every evening the machine is simply turned off.
+4. **Publish only measured numbers.** Every published metric (cold-start time on each side, failover count, and cloud cost per task) comes directly from a command or log output, never from memory.
 
-## Why k3s and not a lab cluster
+## Why k3s instead of a throwaway lab cluster
 
-One binary, one machine, no ops team, and every object and kubectl command
-is the same one a managed cluster uses. Lab clusters are throwaway; this
-one carries real work on a real schedule.
+k3s installs as one binary on one machine with no ops team, yet uses the same Kubernetes objects and `kubectl` commands as a managed cloud cluster. Unlike a throwaway lab setup, this node runs real daily work on a real schedule.
 
 ## What is deliberately absent
 
-No names of people or businesses, no counts of anything personal, no
-hostnames, ids, addresses, or account numbers, and nothing else that
-points at the machines or services behind this design. Those live in the
-private repository on purpose. If a detail here narrows the world down to a
-specific person or system, that is a bug; please open an issue.
+No names of people or businesses, no personal counts, and no hostnames, IDs, IP addresses, or account numbers appear here. Those details stay in the private repository on purpose. If anything in this repo narrows down to a specific person or machine, please open an issue.
